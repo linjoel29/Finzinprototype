@@ -1,12 +1,13 @@
 import { useState, memo } from 'react';
-import api from '../api';
+import { useWallet } from '../contexts/WalletContext';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Send, User, ChevronLeft } from 'lucide-react';
 import PaymentStatus from './PaymentStatus';
 
 const CATEGORIES = ['Food', 'Transport', 'Shopping', 'Entertainment', 'Education', 'Other'];
 
-export default memo(function PayContact({ userId, onSuccess }) {
+export default memo(function PayContact({ onSuccess }) {
+  const { addTransaction, wallet } = useWallet();
   const [step, setStep] = useState(1); // 1: input, 2: category, 3: status
   const [phone, setPhone] = useState('');
   const [amount, setAmount] = useState('');
@@ -18,22 +19,33 @@ export default memo(function PayContact({ userId, onSuccess }) {
 
   const handlePay = async () => {
     if (!phone || !amount || !category) return setError('Missing fields');
+    if (phone.length !== 10) return setError('Enter a valid 10-digit number');
     if (parseFloat(amount) <= 0) return setError('Enter valid amount');
+    if (parseFloat(amount) > wallet) return setError('Insufficient wallet balance');
+
     setError(''); setLoading(true);
     try {
-      await api.post('/api/transactions', {
-        user_id: userId,
+      // Simulate UPI latency
+      await new Promise(resolve => setTimeout(resolve, 1000));
+
+      const newTxn = {
+        id: `sim-${Date.now()}`,
         amount: parseFloat(amount),
-        category,
-        note: `Sent to ${phone}`
-      });
+        category: category,
+        type: 'debit',
+        date: new Date().toISOString(),
+        description: `Sent to ${phone}`
+      };
+
+      // Instantly inject into global active UI state (Activity Feed + Balance)
+      addTransaction(newTxn);
 
       setReceiverName(phone);
       setPaymentStatus('success');
       setStep(3);
     } catch (err) {
       console.error(err);
-      setError(err.response?.data?.detail || 'Payment failed');
+      setError('Simulated payment failed for system reasons.');
       setPaymentStatus('failure');
       setStep(3);
     }

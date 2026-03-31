@@ -6,6 +6,7 @@ import {
   Target, Loader2
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useWallet } from '../contexts/WalletContext';
 import BudgetBuddy from '../components/BudgetBuddy';
 import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
@@ -31,6 +32,7 @@ const MONTHLY_BUDGET = 5000;
 
 export default function AIBudget() {
   const { user } = useAuth();
+  const { transactions } = useWallet();
   const [expenses, setExpenses] = useState([]);
   const [insights, setInsights] = useState([]);
   const [catTotals, setCatTotals] = useState({});
@@ -38,12 +40,10 @@ export default function AIBudget() {
   const [loading, setLoading] = useState(true);
 
   const fetchAll = useCallback(async () => {
-    if (!user) return;
+    if (!user || !transactions) return;
     setLoading(true);
     try {
-      const { getTransactions } = await import('../firebase/db');
-      const txns = await getTransactions(user.uid);
-      const debits = txns.filter(t => t.type === 'debit');
+      const debits = transactions.filter(t => t.type === 'debit');
       setExpenses(debits);
       
       // Calculate category totals
@@ -75,11 +75,11 @@ export default function AIBudget() {
       setInsights(newInsights);
 
     } catch (e) {
-      console.error('Failed to fetch AI Budget data:', e);
+      console.error('Failed to parse AI Budget data:', e);
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, transactions]);
 
   useEffect(() => {
     fetchAll();
@@ -115,11 +115,11 @@ export default function AIBudget() {
     return days;
   }, [expenses]);
 
-  const topCategory = useMemo(() => (
-    catTotals && Object.keys(catTotals).length > 0
-      ? Object.entries(catTotals).sort((a, b) => b[1] - a[1])[0][0]
-      : 'Other'
-  ), [catTotals]);
+  const categoriesList = useMemo(() => {
+    return catTotals && Object.keys(catTotals).length > 0
+      ? Object.keys(catTotals).join(', ')
+      : 'general items';
+  }, [catTotals]);
 
   const spentThisWeek = useMemo(() => {
     const now = new Date();
@@ -154,7 +154,7 @@ export default function AIBudget() {
         monthlyBudget={MONTHLY_BUDGET}
         spentThisWeek={spentThisWeek}
         remainingBalance={remainingBalance}
-        topCategory={topCategory}
+        categories={categoriesList}
         triggerRefresh={budgetRefresh}
       />
 

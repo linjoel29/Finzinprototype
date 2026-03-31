@@ -3,16 +3,15 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Rocket, GraduationCap, Briefcase, Calendar, 
   MapPin, IndianRupee, ChevronRight, Sparkles,
-  Heart, Globe, ArrowUpRight
+  Heart, Globe, ArrowUpRight, AlertTriangle, RefreshCw
 } from 'lucide-react';
 import api from '../api';
 import Skeleton from '../components/Skeleton';
 
 const MOCK_SCHOLARSHIPS = [
-  { id: 's1', name: 'HDFC Badhte Kadam Scholarship', eligibility: 'Class 9-12 / UG Students', amount: '₹ 1,00,000', deadline: '31 Mar 2026', link: 'https://www.buddy4study.com/page/hdfc-bank-parivartan-ecss-scholarship' },
-  { id: 's2', name: 'Reliance Foundation Undergraduate', eligibility: '1st Year UG Students', amount: '₹ 2,00,000', deadline: '15 Apr 2026', link: 'https://www.reliancefoundation.org/scholarships' },
-  { id: 's3', name: 'Google Generation Scholarship', eligibility: 'CS / Tech Students', amount: '₹ 2,50,000', deadline: 'May 2026', link: 'https://buildyourfuture.withgoogle.com/scholarships/generation-google-scholarship-apac' },
-  { id: 's4', name: 'Adobe Women in Technology', eligibility: 'Female CS Students', amount: '₹ 3,00,000', deadline: '15 Jun 2026', link: 'https://www.adobe.com/in/creativecloud/buy/students/scholarships.html' }
+  { id: 'fs-1', name: 'Buddy4Study Top Tier', eligibility: 'Merit-based, Undergraduates', amount: '₹ 50,000', deadline: '30 Apr, 2025', link: 'https://buddy4study.com' },
+  { id: 'fs-2', name: 'National Scholarship Portal', eligibility: 'Category-based, Income < 2L', amount: '₹ 30,000', deadline: '15 May, 2025', link: 'https://scholarships.gov.in' },
+  { id: 'fs-3', name: 'HDFC Badhte Kadam', eligibility: 'Class 11 to Undergrad', amount: '₹ 20,000', deadline: 'Ongoing', link: 'https://hdfcbankecss.com' }
 ];
 
 const MOCK_JOBS = [
@@ -28,22 +27,48 @@ export default function Opportunities() {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchData = useCallback(async () => {
+  const [errorStatus, setErrorStatus] = useState(false);
+
+  const fetchData = useCallback(async (attempts = 3) => {
     setLoading(true);
-    try {
-      const [scholRes, jobsRes] = await Promise.all([
-        api.get('/api/opportunities/scholarships').catch(() => ({ data: { scholarships: MOCK_SCHOLARSHIPS } })),
-        api.get('/api/opportunities/jobs').catch(() => ({ data: { jobs: MOCK_JOBS } }))
-      ]);
-      setScholarships(scholRes.data.scholarships?.length ? scholRes.data.scholarships : MOCK_SCHOLARSHIPS);
-      setJobs(jobsRes.data.jobs?.length ? jobsRes.data.jobs : MOCK_JOBS);
-    } catch (e) { 
-      console.error("Failed to fetch opportunities:", e);
-      setScholarships(MOCK_SCHOLARSHIPS);
-      setJobs(MOCK_JOBS);
-    } finally {
-      setLoading(false);
+    setErrorStatus(false);
+    
+    let fetchedScholarships = [];
+    let isSuccess = false;
+
+    // Dedicated retry loop for the primary API
+    for (let i = 0; i < attempts; i++) {
+        try {
+            const res = await fetch('/api/scholarships');
+            if (!res.ok) throw new Error('Network error');
+            const data = await res.json();
+            if (data.success && data.scholarships && data.scholarships.length > 0) {
+                fetchedScholarships = data.scholarships;
+                isSuccess = true;
+                break;
+            }
+        } catch (e) {
+            console.error(`Opps attempt ${i + 1} failed:`, e);
+            if (i < attempts - 1) await new Promise(r => setTimeout(r, 1000));
+        }
     }
+
+    if (isSuccess) {
+        setScholarships(fetchedScholarships);
+    } else {
+        console.warn("Using local deep fallback for Scholarships");
+        setScholarships(MOCK_SCHOLARSHIPS);
+    }
+    
+    // Remote Jobs or instant local fallback
+    try {
+        const jobsRes = await api.get('/api/opportunities/jobs');
+        setJobs(jobsRes.data?.jobs?.length ? jobsRes.data.jobs : MOCK_JOBS);
+    } catch {
+        setJobs(MOCK_JOBS);
+    }
+
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -121,6 +146,21 @@ export default function Opportunities() {
                   <Skeleton width="100%" height="3rem" borderRadius="14px" />
                 </div>
               ))}
+            </div>
+          ) : tab === 'scholarships' && errorStatus ? (
+            <div style={{ textAlign: 'center', padding: '4rem 1rem' }}>
+              <div style={{ color: 'var(--warning)', marginBottom: '1rem', display: 'flex', justifyContent: 'center' }}>
+                <AlertTriangle size={48} />
+              </div>
+              <p style={{ color: 'var(--text-primary)', fontWeight: 800, fontSize: '1.2rem', marginBottom: '0.5rem' }}>Unable to fetch live data.</p>
+              <p style={{ color: 'var(--text-secondary)', fontWeight: 600, fontSize: '0.9rem', marginBottom: '1.5rem' }}>Please try connecting again.</p>
+              <button 
+                onClick={() => fetchData()}
+                className="btn-primary" 
+                style={{ padding: '0.8rem 2rem', borderRadius: '1rem', fontWeight: 900, display: 'inline-flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}
+              >
+                <RefreshCw size={18} /> Retry Connection
+              </button>
             </div>
           ) : tab === 'scholarships' && scholarships?.length > 0 ? (
             scholarships.map((s, i) => (
@@ -218,7 +258,7 @@ export default function Opportunities() {
         <div style={{ padding: '1.25rem', background: 'var(--accent-start)', borderRadius: '1.5rem', border: '1px solid var(--primary)', display: 'flex', gap: '1rem', alignItems: 'center' }}>
           <div style={{ color: 'var(--secondary)' }}><Heart size={20} /></div>
           <p style={{ fontSize: '0.8rem', color: '#4b5563', fontWeight: 600, lineHeight: 1.4 }}>
-            <strong>UN SDG-1:</strong> Education funding and student income paths are critical for long-term poverty reduction.
+            <strong>Finzin For Students:</strong> Education funding and student income paths are critical for long-term financial success.
           </p>
         </div>
       </div>

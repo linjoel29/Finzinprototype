@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, memo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Send, X, AlertCircle, Bot, Zap } from 'lucide-react';
-import api from '../api';
 
 const NOTIF_STYLES = {
   danger: { bg: 'rgba(239, 68, 68, 0.08)', border: 'rgba(239, 68, 68, 0.2)', color: 'var(--error)' },
@@ -25,7 +24,7 @@ const TypewriterText = memo(({ text, speed = 12 }) => {
   return <>{displayed}{!displayed && <span style={{ opacity: 0.2 }}>Initializing insights...</span>}</>;
 });
 
-export default memo(function BudgetBuddy({ user, monthlyBudget = 5000, spentThisWeek = 0, remainingBalance = 5000, topCategory = 'Food', triggerRefresh }) {
+export default memo(function BudgetBuddy({ user, monthlyBudget = 5000, spentThisWeek = 0, remainingBalance = 5000, categories = 'general items', triggerRefresh }) {
   const [advice, setAdvice] = useState('');
   const [notifications, setNotifications] = useState([]);
   const [budgetUsedPct, setBudgetUsedPct] = useState(0);
@@ -50,30 +49,40 @@ export default memo(function BudgetBuddy({ user, monthlyBudget = 5000, spentThis
     }
     const weeklyPct = (spentThisWeek / monthlyBudget) * 100;
     if (weeklyPct >= 40) {
-      newNotifications.push({ type: 'warning', message: `📊 You've spent ${Math.round(weeklyPct)}% of your budget this week (mostly on ${topCategory}).` });
+      newNotifications.push({ type: 'warning', message: `📊 You've spent ${Math.round(weeklyPct)}% of your budget this week.` });
     }
     setNotifications(newNotifications);
 
     try {
-      const res = await api.post('/api/ai-budget-insight', {
-        monthly_budget: monthlyBudget,
-        spent_this_week: spentThisWeek,
-        remaining_balance: remainingBalance,
-        top_category: topCategory,
-        user_name: user.name || 'Student',
-        custom_question: customQuestion,
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/ai`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          monthly_budget: monthlyBudget,
+          spent_this_week: spentThisWeek,
+          remaining_balance: remainingBalance,
+          categories: categories,
+          user_name: user?.name || 'Student',
+          custom_question: customQuestion,
+          timestamp: Date.now() // Absolute Cache Busting Signature
+        })
       });
-      setAdvice(res.data.advice);
+      
+      const data = await res.json();
+
+      setAdvice(data.advice);
       // If backend returns more sophisticated notifications, we can merge or prefer them
-      if (res.data.notifications?.length) {
-        setNotifications(res.data.notifications);
+      if (data.notifications?.length) {
+        setNotifications(data.notifications);
       }
     } catch (e) {
       console.error("AI Insights Error:", e);
-      setAdvice(`Hey ${user?.name || 'there'} 👋 Based on your spend of ₹${spentThisWeek} this week, try to stay mindful of your remaining ₹${remainingBalance} budget! 🎯`);
+      setAdvice("AI is temporarily unavailable");
     }
     setLoading(false);
-  }, [user, monthlyBudget, spentThisWeek, remainingBalance, topCategory]);
+  }, [user, monthlyBudget, spentThisWeek, remainingBalance, categories]);
 
   useEffect(() => {
     const timer = setTimeout(() => {

@@ -173,16 +173,10 @@ export default function Login() {
 
         </div>
 
-        {/* UN SDG Footer */}
-        <div style={{ display: 'flex', gap: '0.75rem', marginTop: '3rem', flexWrap: 'wrap', justifyContent: 'center' }}>
-          {['SDG-1', 'SDG-8', 'SDG-12'].map(s => (
-            <motion.span 
-              whileHover={{ scale: 1.1, backgroundColor: 'var(--primary)', color: '#000' }}
-              key={s} 
-              style={{ fontSize: '0.75rem', padding: '8px 16px', borderRadius: '50px', background: 'var(--input-bg)', border: '1px solid var(--border-color)', color: 'var(--text-secondary)', fontWeight: 800, transition: '0.3s' }}>
-              {s} Support
-            </motion.span>
-          ))}
+        <div style={{ marginTop: '3rem', textAlign: 'center' }}>
+          <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+            Made seamlessly for students <Sparkles size={14} style={{ display: 'inline-block', verticalAlign: 'middle', color: 'var(--primary)' }} />
+          </p>
         </div>
       </motion.div>
     </div>

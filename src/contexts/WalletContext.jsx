@@ -11,6 +11,11 @@ export function WalletProvider({ children }) {
   const fetchPromise = useRef(null);
   const lastFetchTime = useRef(0);
 
+  const addTransaction = useCallback((newTxn) => {
+    setTransactions(prev => [newTxn, ...prev]);
+    setWallet(prev => prev - newTxn.amount);
+  }, []);
+
   const fetchWallet = useCallback(async (userId, force = false) => {
     if (!userId) return;
 
@@ -29,9 +34,23 @@ export function WalletProvider({ children }) {
           api.get(`/api/wallet/transactions/${userId}`).catch(() => ({ data: { transactions: [] } }))
         ]);
         
-        setWallet(walletRes.data.wallet || 0);
-        setSavings(walletRes.data.savings || 0);
-        setTransactions(txnsRes.data.transactions || []);
+        let fetchedWallet = walletRes.data?.wallet || 0;
+        let fetchedSavings = walletRes.data?.savings || 0;
+        let fetchedTxns = txnsRes.data?.transactions || [];
+
+        // DEMO DATA INJECTION
+        if (fetchedTxns.length === 0) {
+          fetchedWallet = 5000;
+          fetchedTxns = [
+            { id: 'demo1', amount: 150, category: 'Food', type: 'debit', date: new Date().toISOString(), description: 'Food & Dining' },
+            { id: 'demo2', amount: 80, category: 'Transport', type: 'debit', date: new Date(Date.now() - 86400000).toISOString(), description: 'Travel' },
+            { id: 'demo3', amount: 500, category: 'Shopping', type: 'debit', date: new Date(Date.now() - 172800000).toISOString(), description: 'Shopping' }
+          ];
+        }
+
+        setWallet(fetchedWallet);
+        setSavings(fetchedSavings);
+        setTransactions(fetchedTxns);
         lastFetchTime.current = Date.now();
       } catch (err) { 
         console.error('Wallet fetch error', err); 
@@ -43,7 +62,7 @@ export function WalletProvider({ children }) {
   }, []);
 
   return (
-    <WalletContext.Provider value={{ wallet, savings, transactions, setWallet, setSavings, setTransactions, fetchWallet }}>
+    <WalletContext.Provider value={{ wallet, savings, transactions, setWallet, setSavings, setTransactions, fetchWallet, addTransaction }}>
       {children}
     </WalletContext.Provider>
   );

@@ -1,18 +1,13 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ShoppingBag, Sparkles, ArrowUpRight, AlertTriangle, ExternalLink, X } from 'lucide-react';
-import api from '../api';
+import { ShoppingBag, Sparkles, ArrowUpRight, AlertTriangle, ExternalLink, RefreshCw } from 'lucide-react';
 import Skeleton from '../components/Skeleton';
 
-const MOCK_OFFERS = [
-  { id: 'o1', title: 'Apple Student Discount', description: 'Save up to ₹10,000 on Mac or iPad with education pricing.', platform: 'Apple Education Store', discount: '10', expiry: 'Ongoing', link: 'https://www.apple.com/in-edu/store', emoji: '💻', tag: '🔥 Trending', color: '#000' },
-  { id: 'o2', title: 'Spotify Premium Student', description: '50% off Premium for Students. Cancel anytime.', platform: 'Spotify', discount: '50', expiry: 'Ongoing', link: 'https://www.spotify.com/student', emoji: '🎵', tag: '🎧 Must Have', color: '#1DB954' },
-  { id: 'o3', title: 'Adobe Creative Cloud', description: 'Save over 60% on 20+ creative apps for students.', platform: 'Adobe', discount: '60', expiry: 'Ongoing', link: 'https://www.adobe.com/creativecloud/buy/students.html', emoji: '🎨', tag: '🖌️ Creative', color: '#FF0000' },
-  { id: 'o4', title: 'Amazon Prime Student', description: '50% off Prime Membership for 1 year.', platform: 'Amazon', discount: '50', expiry: '2026-08-15', link: 'https://www.amazon.in/joinstudent', emoji: '📦', tag: '🚚 Fast Delivery', color: '#FF9900' },
-  { id: 'o5', title: 'YouTube Premium Student', description: 'Ad-free YouTube and Music at a student-friendly price.', platform: 'YouTube', discount: '40', expiry: 'Ongoing', link: 'https://www.youtube.com/premium/student', emoji: '📺', tag: '🎬 Ad-Free', color: '#FF0000' },
-  { id: 'o6', title: 'Samsung Student Perks', description: 'Additional 10% off on Galaxy smartphones and tablets.', platform: 'Samsung Shop', discount: '10', expiry: '2026-12-25', link: 'https://www.samsung.com/in/microsite/student-advantage/', emoji: '📱', tag: '📱 Tech Deals', color: '#1428a0' },
+const FALLBACK_OFFERS = [
+  { id: 'fb-1', title: 'Spotify Premium Student', platform: 'Spotify', description: 'Get 1 month free, then ₹59/month for students.', discount: '50', link: 'https://spotify.com/in-en/student/', expiry: 'Ongoing', tag: 'MUSIC', color: '#1db954', emoji: '🎵' },
+  { id: 'fb-2', title: 'Adobe Creative Cloud', platform: 'Adobe', description: 'Over 60% off Creative Cloud All Apps for students.', discount: '60', link: 'https://adobe.com/in/creativecloud/buy/students.html', expiry: 'Ongoing', tag: 'DESIGN', color: '#ff0000', emoji: '🎨' },
+  { id: 'fb-3', title: 'Apple Education Pricing', platform: 'Apple', description: 'Save on a new Mac or iPad with Apple education pricing.', discount: '15', link: 'https://apple.com/in/shop/education-pricing', expiry: 'Ongoing', tag: 'TECH', color: '#000000', emoji: '💻' }
 ];
-
 function RedirectionModal({ offer, onConfirm, onCancel }) {
   if (!offer) return null;
 
@@ -79,17 +74,37 @@ export default function Offers() {
   const [offers, setOffers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedOffer, setSelectedOffer] = useState(null);
+  const [errorStatus, setErrorStatus] = useState(false);
+
+  const fetchOffers = async (attempts = 3) => {
+    setLoading(true);
+    setErrorStatus(false);
+    for (let i = 0; i < attempts; i++) {
+      try {
+        const res = await fetch('/api/offers');
+        if (!res.ok) throw new Error('Network response was not ok');
+        const r = await res.json();
+        
+        if (r.success && r.offers && r.offers.length > 0) {
+          setOffers(r.offers);
+          setLoading(false);
+          return;
+        }
+      } catch (err) {
+        console.error(`Offers fetch attempt ${i + 1} failed:`, err);
+        // Wait 1s before retrying
+        if (i < attempts - 1) await new Promise(resolve => setTimeout(resolve, 1000));
+      }
+    }
+    
+    // Deep Frontend Fallback if all 3 attempts fail
+    console.warn("Using local deep fallback for Offers");
+    setOffers(FALLBACK_OFFERS);
+    setLoading(false);
+  };
 
   useEffect(() => {
-    // Initial fetch
-    api.get('/api/offers')
-      .then(r => setOffers(r.data.offers?.length > 0 ? r.data.offers : MOCK_OFFERS))
-      .catch((err) => {
-        console.error("Failed to fetch offers:", err);
-        console.error(err);
-        setOffers(MOCK_OFFERS);
-      })
-      .finally(() => setLoading(false));
+    fetchOffers();
   }, []);
 
   const handleOpenLink = (offer) => {
@@ -134,6 +149,21 @@ export default function Offers() {
                   </div>
                 </div>
               ))}
+            </div>
+          ) : errorStatus ? (
+            <div style={{ textAlign: 'center', padding: '4rem 1rem' }}>
+              <div style={{ color: 'var(--warning)', marginBottom: '1rem', display: 'flex', justifyContent: 'center' }}>
+                <AlertTriangle size={48} />
+              </div>
+              <p style={{ color: 'var(--text-primary)', fontWeight: 800, fontSize: '1.2rem', marginBottom: '0.5rem' }}>Unable to fetch live data.</p>
+              <p style={{ color: 'var(--text-secondary)', fontWeight: 600, fontSize: '0.9rem', marginBottom: '1.5rem' }}>Please try connecting again.</p>
+              <button 
+                onClick={() => fetchOffers()}
+                className="btn-primary" 
+                style={{ padding: '0.8rem 2rem', borderRadius: '1rem', fontWeight: 900, display: 'inline-flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}
+              >
+                <RefreshCw size={18} /> Retry Connection
+              </button>
             </div>
           ) : offers?.length > 0 ? (
             offers.map((o, i) => (
@@ -223,7 +253,7 @@ export default function Offers() {
         <div>
           <h4 style={{ color: '#000', fontWeight: 900, fontSize: '1rem', marginBottom: '0.2rem' }}>Responsible Consumption</h4>
           <p style={{ fontSize: '0.8rem', color: '#4b5563', lineHeight: 1.6, fontWeight: 600 }}>
-            <strong>UN SDG-12:</strong> Verified student discounts help you save money while supporting ethical brands.
+            <strong>Finzin Deals:</strong> Verified student discounts and tech deals to support responsible consumption.
           </p>
         </div>
       </motion.div>

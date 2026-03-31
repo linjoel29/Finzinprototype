@@ -105,22 +105,13 @@ export default function Dashboard() {
     <div style={{ padding: '1.5rem', maxWidth: '520px', margin: '0 auto', paddingBottom: '120px' }}>
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div style={{ 
-            width: '48px', height: '48px', borderRadius: '16px', 
-            background: 'var(--primary)', 
-            display: 'flex', alignItems: 'center', justifyContent: 'center', 
-            color: '#000', fontWeight: 900, fontSize: '1.25rem',
-            boxShadow: '0 8px 20px rgba(0,0,0,0.1)'
-          }}>
-            {user?.name?.[0]}
-          </div>
-          <div>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>Hello there,</p>
-            <h2 style={{ fontWeight: 900, fontSize: '1.2rem', letterSpacing: '-0.5px' }}>{user?.name}</h2>
-          </div>
+        <div>
+          <h2 style={{ fontWeight: 900, fontSize: '1.4rem', letterSpacing: '-0.5px' }}>
+            Hello {user?.name ? user.name.split(' ')[0] : 'Student'}
+          </h2>
         </div>
-        <div style={{ display: 'flex', gap: '0.75rem' }}>
+        
+        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
           <button 
             onClick={() => setShowNotifs(!showNotifs)}
             style={{ 
@@ -135,6 +126,16 @@ export default function Dashboard() {
             style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '14px', padding: '0.7rem', color: 'var(--error)', cursor: 'pointer' }}>
             <LogOut size={22} />
           </button>
+          
+          <div style={{ 
+            width: '48px', height: '48px', borderRadius: '16px', 
+            background: 'var(--primary)', 
+            display: 'flex', alignItems: 'center', justifyContent: 'center', 
+            color: '#000', fontWeight: 900, fontSize: '1.25rem',
+            boxShadow: '0 8px 20px rgba(0,0,0,0.1)', marginLeft: '0.25rem'
+          }}>
+            {user?.name?.[0] || 'L'}
+          </div>
         </div>
       </div>
 
